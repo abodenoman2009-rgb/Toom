@@ -1,0 +1,223 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id                  String              @id @default(uuid())
+  email               String              @unique
+  passwordHash        String              @map("password_hash")
+  emailVerified       Boolean             @default(false) @map("email_verified")
+  failedLoginAttempts Int                 @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime?           @map("locked_until")
+  revokedBefore       DateTime?           @map("revoked_before")
+  createdAt           DateTime            @default(now()) @map("created_at")
+  updatedAt           DateTime            @updatedAt @map("updated_at")
+
+  profile             UserProfile?
+  settings            UserSetting?
+  conversations       Conversation[]
+  messages            Message[]
+  memoryItems         MemoryItem[]
+  devices             Device[]
+  sessions            Session[]
+  emailVerifications  EmailVerification[]
+  passwordResets      PasswordReset[]
+  usageRecords        UsageRecord[]
+  securityEvents      SecurityEvent[]
+
+  @@map("users")
+}
+
+model UserProfile {
+  userId        String   @id @map("user_id")
+  displayName   String   @default("") @map("display_name")
+  preferredName String   @default("") @map("preferred_name")
+  bio           String   @default("")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model UserSetting {
+  userId            String   @id @map("user_id")
+  uiLanguage        String   @default("ar") @map("ui_language")
+  preferredLanguage String   @default("ar") @map("preferred_language")
+  theme             String   @default("dark")
+  aiModel           String   @default("gemini-4-hydrogen") @map("ai_model")
+  ollamaModel       String   @default("llama3.2") @map("ollama_model")
+  voiceUri          String   @default("") @map("voice_uri")
+  voiceName         String   @default("") @map("voice_name")
+  voiceSpeed        Float    @default(1.0) @map("voice_speed")
+  voicePitch        Float    @default(1.0) @map("voice_pitch")
+  voiceVolume       Float    @default(1.0) @map("voice_volume")
+  memoryEnabled     Boolean  @default(true) @map("memory_enabled")
+  autoReadReplies   Boolean  @default(true) @map("auto_read_replies")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model Conversation {
+  id                 String    @id @default(uuid())
+  userId             String    @map("user_id")
+  title              String
+  language           String    @default("ar")
+  lastModality       String    @default("text") @map("last_modality")
+  lastMessagePreview String    @default("") @map("last_message_preview")
+  messageCount       Int       @default(0) @map("message_count")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages    Message[]
+  memoryItems MemoryItem[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("conversations")
+}
+
+model Message {
+  id             String   @id @default(uuid())
+  conversationId String   @map("conversation_id")
+  userId         String   @map("user_id")
+  role           String
+  content        String
+  modality       String   @default("text")
+  language       String   @default("ar")
+  model          String   @default("gemini-4-hydrogen")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt(sort: Asc)])
+  @@map("messages")
+}
+
+model MemoryItem {
+  id                   String        @id @default(uuid())
+  userId               String        @map("user_id")
+  category             String
+  content              String
+  keywordsJson         String        @default("[]") @map("keywords_json")
+  importance           String        @default("medium")
+  consentConfirmed     Boolean       @default(true) @map("consent_confirmed")
+  sourceConversationId String?       @map("source_conversation_id")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+
+  user               User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceConversation Conversation? @relation(fields: [sourceConversationId], references: [id], onDelete: SetNull)
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("memory_items")
+}
+
+model Device {
+  id         String    @id @default(uuid())
+  userId     String    @map("user_id")
+  deviceName String    @map("device_name")
+  platform   String
+  userAgent  String    @default("") @map("user_agent")
+  lastIp     String    @default("") @map("last_ip")
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions Session[]
+
+  @@index([userId, lastSeenAt(sort: Desc)])
+  @@map("devices")
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  deviceId     String   @map("device_id")
+  tokenHash    String   @map("token_hash")
+  revoked      Boolean  @default(false)
+  expiresAt    DateTime @map("expires_at")
+  lastActiveAt DateTime @default(now()) @map("last_active_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revoked, expiresAt])
+  @@map("sessions")
+}
+
+model EmailVerification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  email     String
+  otpHash   String   @map("otp_hash")
+  attempts  Int      @default(0)
+  used      Boolean  @default(false)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email, used, expiresAt])
+  @@map("email_verifications")
+}
+
+model PasswordReset {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  email     String
+  otpHash   String   @map("otp_hash")
+  attempts  Int      @default(0)
+  used      Boolean  @default(false)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email, used, expiresAt])
+  @@map("password_resets")
+}
+
+model UsageRecord {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  feature      String
+  provider     String
+  model        String
+  inputTokens  Int      @default(0) @map("input_tokens")
+  outputTokens Int      @default(0) @map("output_tokens")
+  voiceSeconds Int      @default(0) @map("voice_seconds")
+  status       String   @default("ok")
+  errorCode    String?  @map("error_code")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("usage_records")
+}
+
+model SecurityEvent {
+  id        String   @id @default(uuid())
+  userId    String?  @map("user_id")
+  eventType String   @map("event_type")
+  ipAddress String   @default("") @map("ip_address")
+  detail    String   @default("")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("security_events")
+}

@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Rafiq AI",
+    "slug": "rafiq-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Rafiq AI requests microphone access for voice interaction."
+      }
+    },
+    "android": {
+      "package": "com.rafiqai.companion",
+      "permissions": ["RECORD_AUDIO"]
+    }
+  }
+}

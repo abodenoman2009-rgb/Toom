@@ -1,0 +1,302 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'preferredLanguage', 'voiceName',
+          'voiceSpeed', 'voiceVolume', 'memoryEnabled', 'theme',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'preferredName',
+          'preferredLanguage', 'voiceName', 'voiceSpeed', 'voiceVolume',
+          'memoryEnabled', 'theme', 'revokedBefore', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() <= 256 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+        (!('preferredName' in data) || (data.preferredName is string && data.preferredName.size() <= 60)) &&
+        data.preferredLanguage in ['ar', 'en', 'auto'] &&
+        data.voiceName is string && data.voiceName.size() >= 1 && data.voiceName.size() <= 64 &&
+        data.voiceSpeed is number && data.voiceSpeed >= 0.5 && data.voiceSpeed <= 2.0 &&
+        data.voiceVolume is number && data.voiceVolume >= 0.0 && data.voiceVolume <= 1.0 &&
+        data.memoryEnabled is bool &&
+        data.theme in ['dark', 'light'] &&
+        (!('revokedBefore' in data) || (data.revokedBefore is number && data.revokedBefore >= 0)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'title', 'language', 'lastModality',
+          'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'title', 'language', 'lastModality',
+          'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == userId &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.language in ['ar', 'en', 'auto'] &&
+        data.lastModality in ['text', 'voice'] &&
+        data.lastMessagePreview is string && data.lastMessagePreview.size() <= 240 &&
+        data.messageCount is number && data.messageCount >= 0 && data.messageCount <= 50000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, userId, conversationId) {
+      return data.keys().hasAll([
+          'userId', 'conversationId', 'role', 'content',
+          'modality', 'language', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'conversationId', 'role', 'content',
+          'modality', 'language', 'createdAt'
+        ]) &&
+        data.userId == userId &&
+        data.conversationId == conversationId &&
+        data.role in ['user', 'assistant'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 16000 &&
+        data.modality in ['text', 'voice'] &&
+        data.language in ['ar', 'en'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMemory(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'category', 'content', 'keywords',
+          'importance', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'category', 'content', 'keywords',
+          'importance', 'sourceConversationId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == userId &&
+        data.category in ['preference', 'goal', 'project', 'fact', 'style'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 600 &&
+        data.keywords is list && data.keywords.size() <= 10 &&
+        (data.keywords.size() == 0 || (data.keywords[0] is string && data.keywords[0].size() <= 64)) &&
+        data.importance in ['low', 'medium', 'high'] &&
+        (!('sourceConversationId' in data) || (data.sourceConversationId is string && data.sourceConversationId.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVoiceSession(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'conversationId', 'voiceName', 'language',
+          'durationSeconds', 'interruptionCount', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'conversationId', 'voiceName', 'language',
+          'durationSeconds', 'interruptionCount', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == userId &&
+        data.conversationId is string && data.conversationId.size() >= 1 && data.conversationId.size() <= 128 &&
+        data.voiceName is string && data.voiceName.size() >= 1 && data.voiceName.size() <= 64 &&
+        data.language in ['ar', 'en', 'auto'] &&
+        data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        data.interruptionCount is number && data.interruptionCount >= 0 && data.interruptionCount <= 5000 &&
+        data.status in ['active', 'completed', 'reconnecting'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidApiUsage(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'feature', 'model', 'inputTokens',
+          'outputTokens', 'audioSeconds', 'estimatedCostUsd', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'feature', 'model', 'inputTokens',
+          'outputTokens', 'audioSeconds', 'estimatedCostUsd', 'createdAt'
+        ]) &&
+        data.userId == userId &&
+        data.feature in ['text_chat', 'voice_live', 'tts', 'memory_extract'] &&
+        data.model is string && data.model.size() >= 1 && data.model.size() <= 80 &&
+        data.inputTokens is number && data.inputTokens >= 0 &&
+        data.outputTokens is number && data.outputTokens >= 0 &&
+        data.audioSeconds is number && data.audioSeconds >= 0 &&
+        data.estimatedCostUsd is number && data.estimatedCostUsd >= 0 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserSession(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'deviceName', 'platform', 'revoked',
+          'lastActiveAt', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'deviceName', 'platform', 'revoked',
+          'lastActiveAt', 'createdAt'
+        ]) &&
+        data.userId == userId &&
+        data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 120 &&
+        data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 60 &&
+        data.revoked is bool &&
+        data.lastActiveAt is timestamp &&
+        data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isVerifiedOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'preferredName', 'preferredLanguage',
+          'voiceName', 'voiceSpeed', 'voiceVolume',
+          'memoryEnabled', 'theme', 'revokedBefore', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      match /conversations/{conversationId} {
+        allow get: if isValidId(userId) && isValidId(conversationId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(conversationId) && isVerifiedOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          isValidConversation(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(conversationId) && isVerifiedOwner(userId) &&
+          isValidConversation(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'language', 'lastModality',
+            'lastMessagePreview', 'messageCount', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(conversationId) && isVerifiedOwner(userId);
+
+        match /messages/{messageId} {
+          allow get: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && isVerifiedOwner(userId);
+          allow list: if isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+          allow create: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && isVerifiedOwner(userId) &&
+            exists(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId)) &&
+            isValidMessage(incoming(), userId, conversationId) &&
+            incoming().createdAt == request.time;
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && isVerifiedOwner(userId);
+        }
+      }
+
+      match /memories/{memoryId} {
+        allow get: if isValidId(userId) && isValidId(memoryId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(memoryId) && isVerifiedOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          isValidMemory(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(memoryId) && isVerifiedOwner(userId) &&
+          isValidMemory(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'content', 'keywords', 'importance', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(memoryId) && isVerifiedOwner(userId);
+      }
+
+      match /voiceSessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(sessionId) && isVerifiedOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          isValidVoiceSession(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(sessionId) && isVerifiedOwner(userId) &&
+          existing().status != 'completed' &&
+          isValidVoiceSession(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().conversationId == existing().conversationId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'durationSeconds', 'interruptionCount', 'status', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isVerifiedOwner(userId);
+      }
+
+      match /apiUsage/{usageId} {
+        allow get: if isValidId(userId) && isValidId(usageId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(usageId) && isVerifiedOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          isValidApiUsage(incoming(), userId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(usageId) && isVerifiedOwner(userId);
+      }
+
+      match /sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(sessionId) && isVerifiedOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          isValidUserSession(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().lastActiveAt == request.time;
+        allow update: if isValidId(userId) && isValidId(sessionId) && isVerifiedOwner(userId) &&
+          isValidUserSession(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().lastActiveAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'revoked', 'lastActiveAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

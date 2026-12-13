@@ -1,0 +1,149 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User account profile, voice preferences, memory privacy toggle, and session revocation timestamp.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 256 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "preferredName": { "type": "string", "maxLength": 60 },
+        "preferredLanguage": { "type": "string", "enum": ["ar", "en", "auto"] },
+        "voiceName": { "type": "string", "maxLength": 64 },
+        "voiceSpeed": { "type": "number" },
+        "voiceVolume": { "type": "number" },
+        "memoryEnabled": { "type": "boolean" },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "revokedBefore": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "preferredLanguage", "voiceName", "voiceSpeed", "voiceVolume", "memoryEnabled", "theme", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A unified conversation thread supporting both text and voice turns.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "language": { "type": "string", "enum": ["ar", "en", "auto"] },
+        "lastModality": { "type": "string", "enum": ["text", "voice"] },
+        "lastMessagePreview": { "type": "string", "maxLength": 240 },
+        "messageCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "language", "lastModality", "lastMessagePreview", "messageCount", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "An individual message inside a conversation, either typed or spoken.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "conversationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "modality": { "type": "string", "enum": ["text", "voice"] },
+        "language": { "type": "string", "enum": ["ar", "en"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "conversationId", "role", "content", "modality", "language", "createdAt"]
+    },
+    "MemoryItem": {
+      "title": "MemoryItem",
+      "description": "Long-term personal memory item authorized by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "category": { "type": "string", "enum": ["preference", "goal", "project", "fact", "style"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "keywords": { "type": "array" },
+        "importance": { "type": "string", "enum": ["low", "medium", "high"] },
+        "sourceConversationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "content", "keywords", "importance", "createdAt", "updatedAt"]
+    },
+    "VoiceSession": {
+      "title": "VoiceSession",
+      "description": "Real-time voice conversation session log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "conversationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "voiceName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "language": { "type": "string", "enum": ["ar", "en", "auto"] },
+        "durationSeconds": { "type": "number" },
+        "interruptionCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "completed", "reconnecting"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "conversationId", "voiceName", "language", "durationSeconds", "interruptionCount", "status", "createdAt", "updatedAt"]
+    },
+    "ApiUsageRecord": {
+      "title": "ApiUsageRecord",
+      "description": "AI and speech API consumption and estimated cost metrics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "feature": { "type": "string", "enum": ["text_chat", "voice_live", "tts", "memory_extract"] },
+        "model": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "inputTokens": { "type": "number" },
+        "outputTokens": { "type": "number" },
+        "audioSeconds": { "type": "number" },
+        "estimatedCostUsd": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "feature", "model", "inputTokens", "outputTokens", "audioSeconds", "estimatedCostUsd", "createdAt"]
+    },
+    "UserSession": {
+      "title": "UserSession",
+      "description": "Signed-in device session record for session management and remote revocation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "deviceName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "platform": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "revoked": { "type": "boolean" },
+        "lastActiveAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deviceName", "platform", "revoked", "lastActiveAt", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and voice/memory settings isolated to the owner."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User-owned conversation threads."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Messages belonging to a user's conversation."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryItem" },
+      "description": "User-owned long-term personal memories."
+    },
+    "/users/{userId}/voiceSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/VoiceSession" },
+      "description": "User-owned voice session history."
+    },
+    "/users/{userId}/apiUsage/{usageId}": {
+      "schema": { "$ref": "#/entities/ApiUsageRecord" },
+      "description": "User-owned API token and audio usage telemetry."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/UserSession" },
+      "description": "User-owned device sessions for remote sign-out."
+    }
+  }
+}

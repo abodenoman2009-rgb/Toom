@@ -1,0 +1,6 @@
+{
+  "name": "Rafiq AI – رفيقي الذكي",
+  "description": "رفيق ذكاء اصطناعي شخصي للمحادثة الصوتية والكتابية المباشرة باللغة العربية والإنجليزية مع ذاكرة شخصية وإعدادات صوت طبيعي.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
